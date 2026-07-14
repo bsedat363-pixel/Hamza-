@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Şeyma & Hikmet — Anı Gönder</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,500;1,600&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+  :root{
+    --rosewood:#7c2b3a; --rosewood-dark:#5a1f2b; --blush:#f3e1d6; --ivory:#fbf6ef;
+    --gold:#c9a24b; --gold-light:#e6cd8f; --sage:#8a9a7e; --ink:#3a2a2a;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Jost',sans-serif; color:var(--ink);
+    background:
+      radial-gradient(1200px 600px at -10% -10%, #f8e9de 0%, transparent 60%),
+      radial-gradient(1000px 700px at 110% 10%, #efe0cf 0%, transparent 55%),
+      linear-gradient(160deg,#fbf6ef 0%, #f6ece0 55%, #f3e3d3 100%);
+    min-height:100vh; display:flex; justify-content:center; padding:28px 16px 60px;
+  }
+  .frame{ width:100%; max-width:460px; position:relative; }
+  .leaf-corner{ position:absolute; top:-18px; left:-18px; width:110px; height:110px; opacity:.9; pointer-events:none; }
+  .leaf-corner.br{ top:auto; left:auto; bottom:-18px; right:-18px; transform:rotate(180deg); }
+  .card{
+    background:linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.85));
+    border:1px solid rgba(124,43,58,.15); border-radius:28px; padding:44px 30px 34px;
+    position:relative; box-shadow:0 30px 60px -30px rgba(90,31,43,.35); backdrop-filter:blur(2px);
+  }
+  .eyebrow{ text-align:center; letter-spacing:.35em; font-size:11px; color:var(--gold); text-transform:uppercase; margin-bottom:6px; font-weight:500; }
+  .monogram{ font-family:'Cormorant Garamond',serif; font-style:italic; font-weight:600; font-size:96px; line-height:1; text-align:center; color:var(--rosewood); margin:6px 0 0; }
+  .names{ font-family:'Cormorant Garamond',serif; text-align:center; font-size:34px; color:var(--rosewood-dark); margin:2px 0 2px; font-weight:600; }
+  .subtitle{ text-align:center; font-size:12.5px; letter-spacing:.3em; text-transform:uppercase; color:#9a7a54; margin-bottom:18px; }
+  .divider{ width:70px; height:1px; margin:0 auto 22px; background:linear-gradient(90deg, transparent, var(--gold), transparent); }
+  .message{ text-align:center; font-family:'Cormorant Garamond',serif; font-style:italic; font-size:19px; line-height:1.55; color:#5a3c3c; margin-bottom:26px; padding:0 4px; }
+  .upload-box{ border:1.5px dashed var(--gold); border-radius:22px; padding:22px 18px 26px; background:rgba(255,255,255,.5); }
+  .picker{
+    display:flex; align-items:center; justify-content:center; gap:10px; width:100%;
+    border:1.5px solid var(--rosewood); color:var(--rosewood); background:#fff;
+    border-radius:999px; padding:15px 18px; font-family:'Jost',sans-serif; font-size:15.5px;
+    font-weight:500; cursor:pointer; transition:.2s;
+  }
+  .picker:hover{ background:var(--blush); }
+  .picker input{ display:none; }
+  .file-status{ text-align:center; font-size:13.5px; color:#8a6a55; margin:12px 0 4px; min-height:18px; }
+  .previews{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin:10px 0 4px; }
+  .previews img, .previews video{ width:56px; height:56px; object-fit:cover; border-radius:10px; border:2px solid #fff; box-shadow:0 3px 8px rgba(0,0,0,.15); }
+  .send-btn{
+    width:100%; margin-top:16px; border:none; border-radius:999px; padding:17px 18px;
+    font-family:'Jost',sans-serif; font-size:16.5px; font-weight:600; color:#fff;
+    background:linear-gradient(120deg, var(--rosewood) 0%, #a8536a 45%, var(--gold) 130%);
+    cursor:pointer; letter-spacing:.02em; box-shadow:0 14px 30px -12px rgba(124,43,58,.55); transition:.15s transform;
+  }
+  .send-btn:active{ transform:scale(.98); }
+  .send-btn:disabled{ opacity:.6; cursor:not-allowed; }
+  .progress-wrap{ display:none; height:6px; border-radius:6px; background:rgba(124,43,58,.12); overflow:hidden; margin-top:14px; }
+  .progress-bar{ height:100%; width:0%; background:linear-gradient(90deg,var(--gold),var(--rosewood)); transition:width .2s; }
+  .status-msg{ text-align:center; margin-top:14px; font-size:14px; min-height:20px; }
+  .status-msg.ok{ color:#4a6b3f; }
+  .status-msg.err{ color:#a13333; }
+  .footer-links{ display:flex; justify-content:center; gap:22px; margin-top:26px; font-size:13px; }
+  .footer-links a{ color:#9a7a54; text-decoration:underline; cursor:pointer; }
+  .modal-overlay{ display:none; position:fixed; inset:0; background:rgba(58,42,42,.55); align-items:center; justify-content:center; z-index:50; padding:20px; }
+  .modal-box{ background:#fff; border-radius:20px; padding:26px; text-align:center; max-width:320px; width:100%; }
+  .modal-box h3{ font-family:'Cormorant Garamond',serif; color:var(--rosewood-dark); margin-top:0; }
+  #qrcode{ display:flex; justify-content:center; margin:14px 0; }
+  .modal-close{ margin-top:14px; border:none; background:var(--rosewood); color:#fff; padding:10px 22px; border-radius:999px; cursor:pointer; font-family:'Jost',sans-serif; }
+</style>
+</head>
+<body>
+
+<div class="frame">
+  <svg class="leaf-corner" viewBox="0 0 100 100" fill="none">
+    <path d="M2 60 C 20 20, 60 5, 95 8" stroke="#c9a24b" stroke-width="2" fill="none" opacity=".6"/>
+    <path d="M8 55 C 25 60, 30 40, 20 30 C 32 34, 40 48, 34 60 C 46 55, 48 40, 58 34" stroke="#8a9a7e" stroke-width="2" fill="none" opacity=".7"/>
+    <circle cx="30" cy="30" r="4" fill="#e6cd8f"/><circle cx="18" cy="46" r="3" fill="#c9a24b"/>
+  </svg>
+  <svg class="leaf-corner br" viewBox="0 0 100 100" fill="none">
+    <path d="M2 60 C 20 20, 60 5, 95 8" stroke="#c9a24b" stroke-width="2" fill="none" opacity=".6"/>
+    <path d="M8 55 C 25 60, 30 40, 20 30 C 32 34, 40 48, 34 60 C 46 55, 48 40, 58 34" stroke="#8a9a7e" stroke-width="2" fill="none" opacity=".7"/>
+    <circle cx="30" cy="30" r="4" fill="#e6cd8f"/><circle cx="18" cy="46" r="3" fill="#c9a24b"/>
+  </svg>
+
+  <div class="card">
+    <div class="eyebrow">Düğün Anı Galerisi</div>
+    <div class="monogram">Ş & H</div>
+    <div class="names">Şeyma &amp; Hikmet</div>
+    <div class="subtitle">bugünün anıları</div>
+    <div class="divider"></div>
+
+    <p class="message">
+      Bugünü bizimle paylaştığınız için teşekkür ederiz.<br>
+      Çektiğiniz fotoğraf ve videoları bizimle paylaşır mısınız? 🌸
+    </p>
+
+    <div class="upload-box">
+      <label class="picker">
+        📷 Fotoğraf / Video Seç
+        <input type="file" id="fileInput" accept="image/*,video/*" multiple>
+      </label>
+      <div class="file-status" id="fileStatus"></div>
+      <div class="previews" id="previews"></div>
+
+      <button class="send-btn" id="sendBtn" disabled>🌷 Anıyı Gönder 🌷</button>
+
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div class="status-msg" id="statusMsg"></div>
+    </div>
+
+    <div class="footer-links">
+      <a id="openQr">Kare Kod</a>
+      <a href="galeri.html">Gelin &amp; Damat Girişi</a>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="qrModal">
+  <div class="modal-box">
+    <h3>Kare Kodu Paylaşın</h3>
+    <div id="qrcode"></div>
+    <p style="font-size:13px;color:#8a6a55;">Misafirleriniz bu kodu okutarak doğrudan anı yükleme sayfasına ulaşır.</p>
+    <button class="modal-close" id="closeQr">Kapat</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   FIREBASE AYARLARI — bu blok galeri.html ile BİREBİR AYNI olmalı,
+   ikisi de aynı Firebase projesine bağlanmalı ki gönderilen anılar
+   galeride görünsün.
+   ========================================================================= */
+const firebaseConfig = {
+  apiKey: "BURAYA_API_KEY",
+  authDomain: "BURAYA_PROJE.firebaseapp.com",
+  projectId: "BURAYA_PROJE_ID",
+  storageBucket: "BURAYA_PROJE.appspot.com",
+  messagingSenderId: "BURAYA_SENDER_ID",
+  appId: "BURAYA_APP_ID"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const storage = firebase.storage();
+
+let selectedFiles = [];
+const fileInput = document.getElementById('fileInput');
+const previews = document.getElementById('previews');
+const fileStatus = document.getElementById('fileStatus');
+const sendBtn = document.getElementById('sendBtn');
+
+fileInput.addEventListener('change', () => {
+  selectedFiles = Array.from(fileInput.files);
+  previews.innerHTML = '';
+  fileStatus.textContent = selectedFiles.length ? `${selectedFiles.length} dosya seçildi` : '';
+  sendBtn.disabled = selectedFiles.length === 0;
+  selectedFiles.forEach(file => {
+    const url = URL.createObjectURL(file);
+    let el;
+    if(file.type.startsWith('video')){ el = document.createElement('video'); el.src = url; el.muted = true; }
+    else { el = document.createElement('img'); el.src = url; }
+    previews.appendChild(el);
+  });
+});
+
+sendBtn.addEventListener('click', uploadFiles);
+
+async function uploadFiles(){
+  if(selectedFiles.length === 0) return;
+  sendBtn.disabled = true;
+  const progressWrap = document.getElementById('progressWrap');
+  const progressBar = document.getElementById('progressBar');
+  const statusMsg = document.getElementById('statusMsg');
+  progressWrap.style.display = 'block';
+  statusMsg.textContent = ''; statusMsg.className = 'status-msg';
+
+  let done = 0;
+  const total = selectedFiles.length;
+
+  try {
+    for(const file of selectedFiles){
+      const path = `anilar/${Date.now()}_${Math.random().toString(36).slice(2)}_${file.name}`;
+      const ref = storage.ref().child(path);
+      const task = ref.put(file);
+
+      await new Promise((resolve, reject) => {
+        task.on('state_changed',
+          snap => {
+            const filePct = snap.bytesTransferred / snap.totalBytes;
+            progressBar.style.width = `${Math.round(((done + filePct) / total) * 100)}%`;
+          },
+          reject,
+          async () => {
+            try {
+              const url = await ref.getDownloadURL();
+              const docRef = await db.collection('anilar').add({
+                url, path,
+                type: file.type.startsWith('video') ? 'video' : 'image',
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+              });
+              console.log('[SH-galeri] Firestore kaydı oluşturuldu, id:', docRef.id);
+              done++;
+              resolve();
+            } catch(innerErr){
+              console.error('[SH-galeri] Firestore yazma hatası:', innerErr);
+              reject(innerErr);
+            }
+          }
+        );
+      });
+    }
+    statusMsg.textContent = 'Anınız için teşekkürler! 💐';
+    statusMsg.classList.add('ok');
+  } catch(err){
+    console.error('[SH-galeri] Yükleme hatası:', err);
+    statusMsg.textContent = 'Bir sorun oluştu, lütfen tekrar deneyin.';
+    statusMsg.classList.add('err');
+  }
+
+  selectedFiles = []; fileInput.value = ''; previews.innerHTML = ''; fileStatus.textContent = '';
+  sendBtn.disabled = false;
+  setTimeout(() => { progressWrap.style.display = 'none'; progressBar.style.width = '0%'; }, 1200);
+}
+
+const qrModal = document.getElementById('qrModal');
+document.getElementById('openQr').addEventListener('click', () => {
+  qrModal.style.display = 'flex';
+  document.getElementById('qrcode').innerHTML = '';
+  new QRCode(document.getElementById('qrcode'), {
+    text: window.location.href.split('#')[0],
+    width: 190, height: 190,
+    colorDark: '#7c2b3a', colorLight: '#ffffff'
+  });
+});
+document.getElementById('closeQr').addEventListener('click', () => qrModal.style.display = 'none');
+</script>
+</body>
+</html>
